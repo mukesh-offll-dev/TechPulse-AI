@@ -1,0 +1,27 @@
+# Secrets — never commit
+.env
+*.env.local
+**/google-services.json
+**/service-account*.json
+*.jks
+*.keystore
+local.properties
+
+# Build output
+build/
+.gradle/
+.kotlin/
+**/build/
+captures/
+*.apk
+*.aab
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Firebase Admin SDK keys and other local secrets
+secrets/
+**/*firebase-adminsdk*.json

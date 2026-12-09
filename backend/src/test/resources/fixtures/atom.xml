@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Atom Blog</title><id>urn:atom-blog</id><updated>2026-12-01T00:00:00Z</updated>
+<entry><title>Kotlin 3.0 released</title><id>urn:entry:1</id><link href="https://example.org/kotlin-3"/><updated>2026-12-01T10:00:00Z</updated><summary>Kotlin 3.0 brings faster builds.</summary></entry>
+</feed>

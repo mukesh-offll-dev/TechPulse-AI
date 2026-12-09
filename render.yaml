@@ -1,0 +1,56 @@
+# Render Blueprint: free web service running the TechPulse backend (API).
+# Collection/processing/push runs when cron-job.org calls POST /internal/cron (see docs/DEPLOYMENT.md).
+# Secrets marked `sync: false` are entered once in the Render dashboard; they are never stored in git.
+services:
+  - type: web
+    name: techpulse-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /healthz
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - backend/**
+        - render.yaml
+    envVars:
+      - key: APP_MODE
+        value: api            # no polling loops: keeps the Neon database free to scale to zero
+      - key: APP_ENV
+        value: production
+      - key: LOG_FORMAT
+        value: JSON
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -XX:TieredStopAtLevel=1 -Xss512k"
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: SCHEDULER_PARALLELISM
+        value: "1"            # one source at a time: large job-board feeds fit in the 512 MB instance
+      - key: PUSH_ENABLED
+        value: "true"
+      - key: GEMINI_MODEL
+        value: gemini-flash-lite-latest
+      - key: CRON_SECRET
+        generateValue: true   # copy it from the dashboard into the cron-job.org request header
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USER
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false           # base64 of the Firebase Admin SDK key
+      - key: ALLOWED_EMAILS
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false

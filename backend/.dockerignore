@@ -1,0 +1,8 @@
+build
+.gradle
+.kotlin
+*.iml
+.idea
+.env
+*.json.key
+src/test

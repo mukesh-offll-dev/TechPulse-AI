@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TechPulse</string>
+    <string name="channel_critical">Critical alerts</string>
+    <string name="channel_critical_desc">Actively exploited vulnerabilities and other urgent updates</string>
+    <string name="channel_high">Important updates</string>
+    <string name="channel_high_desc">Highly relevant updates and matching job openings</string>
+    <string name="channel_normal">Updates</string>
+    <string name="channel_normal_desc">Relevant technology updates</string>
+    <string name="channel_low">Low priority</string>
+    <string name="channel_low_desc">Delivered silently</string>
+    <string name="action_mark_read">Mark read</string>
+    <string name="action_bookmark">Bookmark</string>
+</resources>

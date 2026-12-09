@@ -1,0 +1,9 @@
+{"jobs":[
+ {"absolute_url":"https://job-boards.greenhouse.io/acme/jobs/101","id":101,"title":"Software Engineer, New Grad","location":{"name":"Bengaluru, India"},
+  "metadata":[{"id":1,"name":"Location Type","value":"Hybrid","value_type":"single_select"}],"updated_at":"2026-12-01T10:00:00-05:00","first_published":"FIRSTPUB",
+  "company_name":"Acme","departments":[{"id":1,"name":"Engineering"}],
+  "content":"&lt;p&gt;Build backend services in Kotlin and PostgreSQL. B.Tech in Computer Science, graduating in 2026.&lt;/p&gt;&lt;p&gt;0-1 years of experience.&lt;/p&gt;"},
+ {"absolute_url":"https://job-boards.greenhouse.io/acme/jobs/102","id":102,"title":"Senior Staff Engineer","location":{"name":"San Francisco, CA"},
+  "metadata":[],"updated_at":"2026-12-01T10:00:00-05:00","first_published":"FIRSTPUB","company_name":"Acme","departments":[],
+  "content":"&lt;p&gt;8+ years of experience building distributed systems.&lt;/p&gt;"}
+]}
