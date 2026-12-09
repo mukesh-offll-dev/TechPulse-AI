@@ -44,6 +44,7 @@ class Db(val dataSource: DataSource) {
 
         fun createDataSource(url: String, user: String?, password: String?, poolSize: Int): HikariDataSource {
             val hc = HikariConfig().apply {
+                driverClassName = "org.postgresql.Driver"
                 jdbcUrl = url
                 user?.let { username = it }
                 password?.let { this.password = it }

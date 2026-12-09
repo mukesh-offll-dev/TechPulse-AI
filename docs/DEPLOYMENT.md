@@ -30,7 +30,7 @@ Migrations run automatically at startup. Use the **pooled** host (`-pooler`) in 
 
    | Key | Value |
    |---|---|
-   | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` | from Neon (same as your local `.env`) |
+   | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` | from Neon. Either the JDBC form (without the quotes used in `.env`), or simply Neon's own `postgresql://user:pass@host/db?sslmode=require` string, in which case the user and password can be left empty |
    | `FIREBASE_PROJECT_ID` | `techpulse-ai-fc1d5` |
    | `FIREBASE_SERVICE_ACCOUNT_JSON` | base64 of the Admin SDK key: in PowerShell, `[Convert]::ToBase64String([IO.File]::ReadAllBytes("secrets\firebase-service-account.json"))` |
    | `ALLOWED_EMAILS`, `ADMIN_EMAILS` | your sign-in email |

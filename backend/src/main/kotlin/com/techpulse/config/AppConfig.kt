@@ -33,18 +33,22 @@ data class AppConfig(
 
     companion object {
         fun fromEnv(e: Map<String, String> = System.getenv()): AppConfig {
-            fun s(k: String) = e[k]?.trim()?.takeIf { it.isNotEmpty() }
+            // Values pasted into hosting dashboards often keep the quotes from a .env file: strip one matching pair.
+            fun s(k: String) = e[k]?.trim()?.let { v ->
+                if (v.length >= 2 && (v.first() == '\'' || v.first() == '"') && v.last() == v.first()) v.substring(1, v.length - 1).trim() else v
+            }?.takeIf { it.isNotEmpty() }
             fun i(k: String, d: Int) = s(k)?.toInt() ?: d
             fun d(k: String, def: Double) = s(k)?.toDouble() ?: def
             fun b(k: String, def: Boolean) = s(k)?.lowercase()?.let { it == "true" || it == "1" || it == "yes" } ?: def
+            val db = DatabaseUrl.parse(s("DATABASE_URL") ?: error("DATABASE_URL is required (jdbc:postgresql://host/db?sslmode=require)"))
             fun set(k: String) = s(k)?.split(',')?.map { it.trim().lowercase() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
 
             return AppConfig(
                 env = s("APP_ENV") ?: "development",
                 port = i("PORT", 8080),
-                databaseUrl = s("DATABASE_URL") ?: error("DATABASE_URL is required (jdbc:postgresql://host/db?sslmode=require)"),
-                databaseUser = s("DATABASE_USER"),
-                databasePassword = s("DATABASE_PASSWORD"),
+                databaseUrl = db.url,
+                databaseUser = s("DATABASE_USER") ?: db.user,
+                databasePassword = s("DATABASE_PASSWORD") ?: db.password,
                 dbPoolSize = i("DB_POOL_SIZE", 5),
                 firebaseProjectId = s("FIREBASE_PROJECT_ID"),
                 firebaseServiceAccountJson = s("FIREBASE_SERVICE_ACCOUNT_JSON"),
@@ -135,3 +139,20 @@ data class SchedulerConfig(
     val parallelism: Int,
     val leaseSeconds: Int,
 )
+
+/**
+ * Accepts either a JDBC URL or the libpq/Neon form `postgresql://user:password@host/db?sslmode=require`,
+ * which is converted to JDBC with the credentials split out.
+ */
+data class DatabaseUrl(val url: String, val user: String?, val password: String?) {
+    companion object {
+        fun parse(raw: String): DatabaseUrl {
+            if (raw.startsWith("jdbc:")) return DatabaseUrl(raw, null, null)
+            val m = Regex("^postgres(?:ql)?://(?:([^:@/]+)(?::([^@/]*))?@)?(.+)$").find(raw)
+                ?: error("DATABASE_URL must start with jdbc:postgresql:// or postgresql://")
+            val dec = { v: String -> java.net.URLDecoder.decode(v, Charsets.UTF_8) }
+            val rest = m.groupValues[3].replace("channel_binding=", "channelBinding=")
+            return DatabaseUrl("jdbc:postgresql://$rest", m.groupValues[1].takeIf { it.isNotEmpty() }?.let(dec), m.groupValues[2].takeIf { it.isNotEmpty() }?.let(dec))
+        }
+    }
+}

@@ -302,4 +302,18 @@ class PreferencesTest {
         val day = ZonedDateTime.of(2026, 12, 9, 13, 0, 0, 0, zone).toInstant()
         assertNull(NotificationPlanner.quietHoursEnd(prefs, day, zone))
     }
+
+class ConfigTest {
+    @Test fun `database url accepts quoted jdbc and neon libpq forms`() {
+        val base = mapOf("APP_ENV" to "test")
+        val quoted = com.techpulse.config.AppConfig.fromEnv(base + ("DATABASE_URL" to "'jdbc:postgresql://h/db?sslmode=require'"))
+        kotlin.test.assertEquals("jdbc:postgresql://h/db?sslmode=require", quoted.databaseUrl)
+        val neon = com.techpulse.config.AppConfig.fromEnv(base + ("DATABASE_URL" to "postgresql://neondb_owner:p%40ss@ep-x-pooler.neon.tech/neondb?sslmode=require&channel_binding=require"))
+        kotlin.test.assertEquals("jdbc:postgresql://ep-x-pooler.neon.tech/neondb?sslmode=require&channelBinding=require", neon.databaseUrl)
+        kotlin.test.assertEquals("neondb_owner", neon.databaseUser)
+        kotlin.test.assertEquals("p@ss", neon.databasePassword)
+        val explicit = com.techpulse.config.AppConfig.fromEnv(base + mapOf("DATABASE_URL" to "postgres://a:b@h/db", "DATABASE_USER" to "\"other\""))
+        kotlin.test.assertEquals("other", explicit.databaseUser)
+    }
+}
 }
