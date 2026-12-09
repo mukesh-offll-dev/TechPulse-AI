@@ -25,6 +25,9 @@ interface TechPulseApi {
     @POST("v1/devices")
     suspend fun registerDevice(@Body body: DeviceRegistration)
 
+    @POST("v1/devices/test-push")
+    suspend fun testPush(): TestPushResult
+
     @POST("v1/devices/unregister")
     suspend fun unregisterDevice(@Body body: DeviceRegistration)
 

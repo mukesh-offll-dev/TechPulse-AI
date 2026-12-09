@@ -32,8 +32,9 @@ object UserRepo {
     fun byId(tx: Tx, id: Long): User? = tx.one("SELECT * FROM users WHERE id = ?", id, map = ::map)
 
     fun activeUsersWithPrefs(tx: Tx): List<Pair<User, Preferences>> = tx.list(
-        "SELECT u.*, p.data FROM users u JOIN user_preferences p ON p.user_id = u.id WHERE u.is_active",
-    ) { r -> map(r) to DbJson.decodeFromString<Preferences>(r.str("data")) }
+        // LEFT JOIN: a user who has not saved preferences yet still gets the defaults.
+        "SELECT u.*, p.data FROM users u LEFT JOIN user_preferences p ON p.user_id = u.id WHERE u.is_active",
+    ) { r -> map(r) to (r.strN("data")?.let { DbJson.decodeFromString<Preferences>(it) } ?: Preferences()) }
 
     fun preferences(tx: Tx, userId: Long): Preferences =
         tx.one("SELECT data FROM user_preferences WHERE user_id = ?", userId) { DbJson.decodeFromString<Preferences>(it.str("data")) }

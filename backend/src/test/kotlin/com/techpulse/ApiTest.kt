@@ -84,6 +84,47 @@ class ApiTest {
         assertTrue(!cronCtx.cycleInProgress, "triggered cycle finished")
     }
 
+    private fun seedItem(title: String, category: String, importance: Int, hoursAgo: Long): Long = db.tx {
+        val sourceId = long("SELECT id FROM sources LIMIT 1") ?: seedSource(db)
+        insertId(
+            """INSERT INTO items (source_id, kind, title, category, summary, highlights, skills, source_url, canonical_url, content_hash, title_norm, ai_generated, importance, published_at)
+               VALUES (?, 'update', ?, ?, 'Summary text for the item.', '[]', '[]', 'https://e.com/x', ?, ?, ?, true, ?, now() - make_interval(hours => ?::int)) RETURNING id""",
+            sourceId, title, category, "https://e.com/$title", "hash-$title", title.lowercase(), importance, hoursAgo,
+        )!!
+    }
+
+    @Test fun `first session backfills recent relevant updates into the inbox without pushing`() = api { c ->
+        val fresh = seedItem("Fresh AI launch", "ai", 75, 5)
+        seedItem("Old AI launch", "ai", 75, 24 * 10)           // older than the notify window
+        seedItem("Weak AI note", "ai", 20, 2)                  // below minRelevance
+        seedItem("Research paper", "research", 90, 2)          // category not enabled by default
+        assertEquals(HttpStatusCode.OK, c.post("/v1/auth/session") { bearerAuth("alice-token") }.status)
+        val rows = db.tx { list("SELECT item_id, push_status, push_reason FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.firebase_uid = 'alice'") { Triple(it.long("item_id"), it.str("push_status"), it.strN("push_reason")) } }
+        assertEquals(listOf(Triple(fresh, "none", "backfill")), rows)
+        assertEquals(0, db.tx { long("SELECT COUNT(*) FROM notification_deliveries") })
+        // Idempotent: a second session or saving preferences does not duplicate.
+        c.post("/v1/auth/session") { bearerAuth("alice-token") }
+        c.put("/v1/preferences") { bearerAuth("alice-token"); contentType(ContentType.Application.Json); setBody(ApiJson.encodeToString(com.techpulse.domain.Preferences.serializer(), com.techpulse.domain.Preferences())) }
+        assertEquals(1, db.tx { long("SELECT COUNT(*) FROM notifications") })
+    }
+
+    @Test fun `users without saved preferences are still planned with defaults`() {
+        db.tx { com.techpulse.db.UserRepo.upsert(this, "carol", "carol@example.com", "Carol", grantAdmin = false) }
+        val users = db.tx { com.techpulse.db.UserRepo.activeUsersWithPrefs(this) }
+        assertEquals(listOf("carol@example.com"), users.map { it.first.email })
+        assertEquals(com.techpulse.domain.Preferences().categories, users.single().second.categories)
+    }
+
+    @Test fun `test push goes only to the caller's own devices`() = api { c ->
+        c.post("/v1/devices") { bearerAuth("alice-token"); contentType(ContentType.Application.Json); setBody("""{"token":"alice-fcm-token-0123456789","appVersion":"1.0"}""") }
+        c.post("/v1/devices") { bearerAuth("bob-token"); contentType(ContentType.Application.Json); setBody("""{"token":"bob-fcm-token-0123456789ab","appVersion":"1.0"}""") }
+        val res = c.post("/v1/devices/test-push") { bearerAuth("alice-token") }
+        assertEquals(HttpStatusCode.OK, res.status)
+        val sent = (ctx.pushSender as FakePushSender).sent
+        assertEquals(listOf("alice-fcm-token-0123456789"), sent.map { it.first })
+        assertEquals(HttpStatusCode.Unauthorized, c.post("/v1/devices/test-push").status)
+    }
+
     @Test fun `requests without a valid token are rejected`() = api { c ->
         assertEquals(HttpStatusCode.Unauthorized, c.get("/v1/me").status)
         assertEquals(HttpStatusCode.Unauthorized, c.get("/v1/me") { bearerAuth("forged") }.status)

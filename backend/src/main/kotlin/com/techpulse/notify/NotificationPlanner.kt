@@ -90,10 +90,51 @@ class NotificationPlanner(
         userId, clusterId, clusterId,
     ) != null
 
-    private fun insert(tx: Tx, user: User, prefs: Preferences, item: ItemRecord, score: Int, priority: Priority, now: Instant): PlannedNotification? {
+    /**
+     * Fills a user's inbox with recent relevant updates that were processed before the user existed or
+     * enabled those categories. Inbox only (never pushed); idempotent thanks to the (user, item) unique key.
+     */
+    fun backfill(tx: Tx, user: User, prefs: Preferences, limit: Int = 20): Int {
+        val now = clock()
+        val since = now.minus(notifyMaxAge)
+        val candidates = tx.list(
+            """
+            SELECT i.*, s.trust_level, c.slug AS company_slug
+            FROM items i JOIN sources s ON s.id = i.source_id LEFT JOIN companies c ON c.id = s.company_id
+            WHERE i.kind = 'update' AND COALESCE(i.published_at, i.created_at) >= ?
+              AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = ? AND n.item_id = i.id)
+            ORDER BY COALESCE(i.published_at, i.created_at) DESC
+            LIMIT 400
+            """.trimIndent(),
+            since, user.id,
+        ) { r ->
+            PlanContext(
+                item = ItemRecord(
+                    r.long("id"), r.long("source_id"), r.str("kind"), r.str("title"), r.strN("company"), r.str("category"),
+                    r.str("summary"), r.stringList("highlights"), r.strN("why_it_matters"), r.stringList("skills"),
+                    r.strN("recommended_action"), r.str("source_url"), r.instantN("published_at"), r.int("importance"),
+                    r.bool("ai_generated"), r.longN("cluster_id"), r.instant("created_at"),
+                ),
+                companySlug = r.strN("company_slug"), trustLevel = r.int("trust_level"), substantive = true,
+            )
+        }
+        val seenClusters = HashSet<Long>()
+        return candidates
+            .mapNotNull { ctx -> relevance(ctx, user, prefs)?.takeIf { it >= prefs.minRelevance }?.let { ctx to it } }
+            .sortedByDescending { it.second }
+            .filter { (ctx, _) -> ctx.item.clusterId == null || (seenClusters.add(ctx.item.clusterId) && !alreadyNotifiedCluster(tx, user.id, ctx.item.clusterId)) }
+            .take(limit)
+            .count { (ctx, score) -> insert(tx, user, prefs, ctx.item, score, priorityFor(ctx.item, score), now, inboxOnly = true) != null }
+    }
+
+    private fun insert(
+        tx: Tx, user: User, prefs: Preferences, item: ItemRecord, score: Int, priority: Priority, now: Instant,
+        inboxOnly: Boolean = false,
+    ): PlannedNotification? {
         val zone = runCatching { ZoneId.of(prefs.timezone) }.getOrDefault(ZoneId.of("UTC"))
         val devices = DeviceRepo.active(tx, user.id)
         val (pushStatus, reason) = when {
+            inboxOnly -> "none" to "backfill"
             devices.isEmpty() -> "none" to "no registered devices"
             priority.rank < (Priority.parse(prefs.pushMinPriority) ?: Priority.normal).rank -> "suppressed" to "below push threshold"
             priority != Priority.critical && pushesToday(tx, user.id, now, zone) >= prefs.dailyPushLimit -> "suppressed" to "daily limit reached"

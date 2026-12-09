@@ -117,3 +117,6 @@ data class PreferencesDto(
     val dailyPushLimit: Int = 25,
     val jobs: JobPreferencesDto = JobPreferencesDto(),
 )
+
+@Serializable
+data class TestPushResult(val devices: Int = 0, val results: List<String> = emptyList())

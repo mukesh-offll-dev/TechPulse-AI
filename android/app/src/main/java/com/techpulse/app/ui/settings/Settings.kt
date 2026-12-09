@@ -45,7 +45,9 @@ import androidx.lifecycle.viewModelScope
 import com.techpulse.app.BuildConfig
 import com.techpulse.app.data.local.SettingsStore
 import com.techpulse.app.data.local.ThemeMode
+import com.techpulse.app.data.remote.TechPulseApi
 import com.techpulse.app.data.repo.AuthRepository
+import com.techpulse.app.data.repo.DeviceRepository
 import com.techpulse.app.data.repo.NotificationRepository
 import com.techpulse.app.push.NotificationHelper
 import com.techpulse.app.sync.SyncScheduler
@@ -53,6 +55,7 @@ import com.techpulse.app.ui.components.relativeTime
 import com.techpulse.app.ui.theme.MonoLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -64,8 +67,26 @@ class SettingsViewModel @Inject constructor(
     private val settings: SettingsStore,
     private val auth: AuthRepository,
     private val notifications: NotificationRepository,
+    private val api: TechPulseApi,
+    private val devices: DeviceRepository,
     @ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
+    val testPushStatus = MutableStateFlow<String?>(null)
+
+    /** Asks the server to push a test message to this account's devices: verifies FCM end to end. */
+    fun sendTestPush() = viewModelScope.launch {
+        testPushStatus.value = "Sending… (the server may take up to a minute to wake up)"
+        testPushStatus.value = runCatching {
+            devices.registerCurrentToken()
+            val r = api.testPush()
+            when {
+                r.devices == 0 -> "No device registered for push yet. Check that notifications are allowed, then try again."
+                r.results.any { it == "Success" } -> "Sent. It should appear within a few seconds."
+                else -> "Push failed: ${r.results.joinToString()}"
+            }
+        }.getOrElse { "Could not reach the server: ${it.message ?: it.javaClass.simpleName}" }
+    }
+
     val theme: StateFlow<ThemeMode> = settings.theme.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.DARK)
     val lastSync: StateFlow<Long?> = settings.lastSyncAt.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val lastError: StateFlow<String?> = settings.lastSyncError.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -122,6 +143,9 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                 }
                 context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }) { Text(if (canNotify) "Channels and sounds" else "Turn on notifications") }
+            val testStatus by viewModel.testPushStatus.collectAsStateWithLifecycle()
+            OutlinedButton(onClick = { viewModel.sendTestPush() }, modifier = Modifier.padding(top = 8.dp)) { Text("Send test notification") }
+            testStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(
                 "Quiet hours, daily limits and categories are in Preferences and apply on the server.",
                 style = MaterialTheme.typography.bodySmall,

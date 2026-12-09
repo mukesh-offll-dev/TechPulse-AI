@@ -154,7 +154,14 @@ private fun User.dto() = UserDto(id, email, displayName, isAdmin)
 private fun Route.userRoutes(ctx: AppContext) {
     post("/auth/session") {
         val user = call.user(ctx)
-        val prefs = io { ctx.db.tx { UserRepo.preferences(this, user.id) } }
+        val prefs = io {
+            ctx.db.tx {
+                val p = UserRepo.preferences(this, user.id)
+                // First session (empty inbox): start with recent relevant updates instead of an empty screen.
+                if (long("SELECT COUNT(*) FROM notifications WHERE user_id = ?", user.id) == 0L) ctx.planner.backfill(this, user, p)
+                p
+            }
+        }
         call.respond(SessionDto(user.dto(), prefs))
     }
     get("/me") { call.respond(call.user(ctx).dto()) }
@@ -183,10 +190,20 @@ private fun Route.userRoutes(ctx: AppContext) {
         val prefs = call.receive<Preferences>()
         val errors = io { ctx.db.tx { prefs.validate(SourceRepo.categorySlugs(this)) } }
         if (errors.isNotEmpty()) throw ApiException(HttpStatusCode.BadRequest, "invalid_preferences", "invalid preferences", errors)
-        io { ctx.db.tx { UserRepo.savePreferences(this, user.id, prefs) } }
+        io {
+            ctx.db.tx {
+                UserRepo.savePreferences(this, user.id, prefs)
+                ctx.planner.backfill(this, user, prefs) // newly enabled categories/interests show up right away
+            }
+        }
         call.respond(prefs)
     }
 
+    // Any signed-in user may test delivery to their own devices (fixed text, rate-limited like the rest of /v1).
+    post("/devices/test-push") {
+        val user = call.user(ctx)
+        call.respond(sendTestPush(ctx, user, TestPushRequest()))
+    }
     post("/devices") {
         val user = call.user(ctx)
         val reg = call.receive<DeviceRegistration>()
@@ -376,14 +393,19 @@ private fun Route.adminRoutes(ctx: AppContext) {
     post("/test-push") {
         val user = call.admin(ctx)
         val req = runCatching { call.receive<TestPushRequest>() }.getOrDefault(TestPushRequest())
-        val sender = ctx.pushSender ?: throw ApiException(HttpStatusCode.ServiceUnavailable, "push_disabled", "push is not configured")
-        val results = io {
-            ctx.db.tx { DeviceRepo.active(this, user.id) }.map { d ->
-                val r = sender.send(d.fcmToken, PushMessage(0, req.title.take(100), req.body.take(300), "system", Priority.high))
-                if (r is PushResult.InvalidToken) ctx.db.tx { DeviceRepo.invalidate(this, d.id, r.code) }
-                r.javaClass.simpleName
-            }
-        }
-        call.respond(TestPushResult(results.size, results))
+        call.respond(sendTestPush(ctx, user, req))
     }
+}
+
+/** Sends a display-only diagnostic push to the caller's own active devices (never to anyone else's). */
+private suspend fun sendTestPush(ctx: AppContext, user: User, req: TestPushRequest): TestPushResult {
+    val sender = ctx.pushSender ?: throw ApiException(HttpStatusCode.ServiceUnavailable, "push_disabled", "push is not configured")
+    val results = io {
+        ctx.db.tx { DeviceRepo.active(this, user.id) }.map { d ->
+            val r = sender.send(d.fcmToken, PushMessage(0, req.title.take(100), req.body.take(300), "system", Priority.high))
+            if (r is PushResult.InvalidToken) ctx.db.tx { DeviceRepo.invalidate(this, d.id, r.code) }
+            r.javaClass.simpleName
+        }
+    }
+    return TestPushResult(results.size, results)
 }
