@@ -77,6 +77,7 @@ object Prompts {
         - Use only information explicitly present in the item. Do not invent facts, numbers, dates, versions,
           deadlines or eligibility. When something is unknown, use null or an empty list.
         - Keep a neutral, factual tone. No hype or marketing language.
+        - Plain text only: never use emoji, emoticons, pictographic symbols or decorative characters.
     """.trimIndent()
 
     fun userPrompt(input: SummaryInput): String {

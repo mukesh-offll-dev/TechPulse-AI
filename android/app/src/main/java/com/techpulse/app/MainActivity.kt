@@ -35,10 +35,13 @@ object DeepLinks {
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    settings: SettingsStore,
+    private val settings: SettingsStore,
     private val auth: AuthRepository,
 ) : ViewModel() {
     val theme: StateFlow<ThemeMode> = settings.theme.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.DARK)
+    /** null while loading, so the intro never flashes for returning users. */
+    val onboardingDone: StateFlow<Boolean?> = settings.onboardingDone.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    fun finishOnboarding() = viewModelScope.launch { settings.setOnboardingDone() }
     val session: StateFlow<SessionState> = auth.session
 
     private val _deepLink = MutableStateFlow<Long?>(null)
@@ -64,7 +67,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         vm = androidx.lifecycle.ViewModelProvider(this)[MainViewModel::class.java]
-        splash.setKeepOnScreenCondition { vm.session.value is SessionState.Loading }
+        splash.setKeepOnScreenCondition { vm.session.value is SessionState.Loading || vm.onboardingDone.value == null }
         if (savedInstanceState == null) vm.onIntent(intent)
 
         setContent {
@@ -73,6 +76,13 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
                 ThemeMode.LIGHT -> false
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
+            // System bar icons follow the app theme (not the system theme), so they stay legible.
+            androidx.compose.runtime.DisposableEffect(dark) {
+                val style = if (dark) androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                else androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose { }
             }
             TechPulseTheme(dark = dark) {
                 AppRoot(mainViewModel = vm)

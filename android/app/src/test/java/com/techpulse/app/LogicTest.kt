@@ -7,7 +7,13 @@ import com.techpulse.app.data.repo.job
 import com.techpulse.app.data.repo.toEntity
 import com.techpulse.app.push.NotificationHelper
 import com.techpulse.app.push.PushPayload
+import com.techpulse.app.ui.components.DayBucket
+import com.techpulse.app.ui.components.categoryShortLabel
+import com.techpulse.app.ui.components.dayBucket
 import com.techpulse.app.ui.components.relativeTime
+import com.techpulse.app.ui.components.withoutEmoji
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -70,5 +76,26 @@ class LogicTest {
         assertEquals("5m", relativeTime(now - 5 * 60_000, now))
         assertEquals("3h", relativeTime(now - 3 * 3_600_000, now))
         assertEquals("2d", relativeTime(now - 2 * 86_400_000L, now))
+    }
+
+    @Test fun dayBuckets() {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val now = ZonedDateTime.of(2026, 12, 10, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
+        fun at(d: Int, h: Int) = ZonedDateTime.of(2026, 12, d, h, 0, 0, 0, zone).toInstant().toEpochMilli()
+        assertEquals(DayBucket.TODAY, dayBucket(at(10, 0), now, zone))
+        assertEquals(DayBucket.YESTERDAY, dayBucket(at(9, 23), now, zone))
+        assertEquals(DayBucket.YESTERDAY, dayBucket(at(9, 0), now, zone))
+        assertEquals(DayBucket.EARLIER, dayBucket(at(8, 23), now, zone))
+    }
+
+    @Test fun emojiIsRemovedFromDisplayText() {
+        assertEquals("Launch day for v2.0", "\uD83D\uDE80 Launch day for v2.0 \uD83C\uDF89".withoutEmoji())
+        assertEquals("Security fix", "\u26A0\uFE0F Security fix".withoutEmoji())
+        assertEquals("C++ and Kotlin 2.5 - 50% faster", "C++ and Kotlin 2.5 - 50% faster".withoutEmoji())
+    }
+
+    @Test fun shortCategoryLabels() {
+        assertEquals("Development", categoryShortLabel("software_dev"))
+        assertEquals("AI", categoryShortLabel("ai"))
     }
 }

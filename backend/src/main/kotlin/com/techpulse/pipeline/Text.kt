@@ -35,10 +35,16 @@ object Text {
     }
 
     /** Removes invisible/control characters and normalizes whitespace. */
+    /** Emoji and pictographs (plus their joiners/selectors): the product is text-and-icon only. */
+    private val EMOJI = Regex(
+        "[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2B00}-\\x{2BFF}\\x{FE0F}\\x{200D}\\x{20E3}\\x{E0020}-\\x{E007F}]",
+    )
+
     fun clean(s: String?): String {
         if (s == null) return ""
         val n = Normalizer.normalize(s, Normalizer.Form.NFKC)
-        return n.replace(ZERO_WIDTH, "")
+        return n.replace(EMOJI, "")
+            .replace(ZERO_WIDTH, "")
             .replace(CONTROL, " ")
             .lines().joinToString("\n") { it.replace(WS, " ").trim() }
             .replace(MULTI_NL, "\n\n")

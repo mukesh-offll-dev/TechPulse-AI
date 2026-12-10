@@ -41,3 +41,12 @@ Android: open `android/` in Android Studio, add `app/google-services.json`, and 
 | Source registry, verified endpoints, limitations | [docs/SOURCES.md](docs/SOURCES.md) |
 | Testing | [docs/TESTING.md](docs/TESTING.md) |
 | Release checklist | [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) |
+
+## Screenshots
+
+| Inbox | Detail | Job | Preferences |
+|---|---|---|---|
+| ![Inbox](docs/screenshots/inbox-dark.png) | ![Detail](docs/screenshots/detail-dark.png) | ![Job](docs/screenshots/job-dark.png) | ![Preferences](docs/screenshots/preferences-dark.png) |
+| ![Inbox light](docs/screenshots/inbox-light.png) | ![Settings](docs/screenshots/settings-dark.png) | ![Onboarding](docs/screenshots/onboarding-dark.png) | ![Sign in](docs/screenshots/auth-dark.png) |
+
+Screenshots are produced by `ScreenshotTest` (`./gradlew :app:connectedDebugAndroidTest`) on an emulator.

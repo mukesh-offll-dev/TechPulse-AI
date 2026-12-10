@@ -1,7 +1,15 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Gradient tile (electric blue to violet) -->
+    <path android:pathData="M40,30 L68,30 A10,10 0 0 1 78,40 L78,68 A10,10 0 0 1 68,78 L40,78 A10,10 0 0 1 30,68 L30,40 A10,10 0 0 1 40,30 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="30" android:startY="30" android:endX="78" android:endY="78"
+                android:startColor="#4D8DFF" android:endColor="#9B7BFF" />
+        </aapt:attr>
+    </path>
     <!-- Pulse line -->
-    <path android:strokeColor="#7C8CFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round"
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round"
         android:fillColor="#00000000"
-        android:pathData="M30,56 L42,56 L48,42 L56,70 L62,50 L66,56 L78,56" />
+        android:pathData="M37,55.5 L44,55.5 L48,45 L54,65 L58.5,51 L61,55.5 L71,55.5" />
 </vector>

@@ -316,4 +316,10 @@ class ConfigTest {
         kotlin.test.assertEquals("other", explicit.databaseUser)
     }
 }
+
+    @Test fun `text cleaning removes emoji but keeps technical punctuation`() {
+        kotlin.test.assertEquals("Launch day for v2.0", com.techpulse.pipeline.Text.clean("\uD83D\uDE80 Launch day for v2.0 \uD83C\uDF89"))
+        kotlin.test.assertEquals("Security fix", com.techpulse.pipeline.Text.cleanTitle("\u26A0\uFE0F Security fix"))
+        kotlin.test.assertEquals("C++ and Kotlin 2.5 - 50% faster (beta)", com.techpulse.pipeline.Text.clean("C++ and Kotlin 2.5 - 50% faster (beta)"))
+    }
 }

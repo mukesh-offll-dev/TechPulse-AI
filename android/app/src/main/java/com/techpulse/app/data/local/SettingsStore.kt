@@ -3,6 +3,7 @@ package com.techpulse.app.data.local
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -30,7 +31,12 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
         val REGISTERED_TOKEN = stringPreferencesKey("registered_token")
         val ACCOUNT_UID = stringPreferencesKey("account_uid")
         val PREFS_CACHE = stringPreferencesKey("preferences_cache")
+        val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
     }
+
+    /** Device-level: the intro is shown once per install, before the first sign-in. */
+    val onboardingDone: Flow<Boolean> = context.dataStore.data.map { it[Keys.ONBOARDING_DONE] ?: false }
+    suspend fun setOnboardingDone() = context.dataStore.edit { it[Keys.ONBOARDING_DONE] = true }
 
     val theme: Flow<ThemeMode> = context.dataStore.data.map { p ->
         p[Keys.THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.DARK
